@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Практика немецкого языка</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            background: #f4f6f8;
+        }
+
+        header {
+            background: #2c3e50;
+            color: white;
+            padding: 15px;
+            display: flex;
+            gap: 20px;
+        }
+
+        header a {
+            color: white;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        header a.active {
+            text-decoration: underline;
+            font-weight: bold;
+        }
+
+        section {
+            display: none;
+            padding: 20px;
+        }
+
+        section.active {
+            display: block;
+        }
+
+        button {
+            padding: 10px 15px;
+            cursor: pointer;
+        }
+
+        /* Модальные окна */
+        .modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            animation: fadeIn 0.3s;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 20px;
+            width: 320px;
+            border-radius: 8px;
+            animation: slideUp 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(20px); }
+            to { transform: translateY(0); }
+        }
+
+        /* Чат */
+        .chat-box {
+            border: 1px solid #ccc;
+            height: 250px;
+            overflow-y: auto;
+            padding: 10px;
+            background: white;
+            margin-bottom: 10px;
+        }
+
+        .msg.user {
+            text-align: right;
+            color: #2c3e50;
+        }
+
+        .msg.bot {
+            text-align: left;
+            color: #27ae60;
+        }
+
+        /* Загрузка */
+        .loader {
+            display: none;
+            margin: 10px 0;
+        }
+
+        .stats {
+            background: white;
+            padding: 10px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <a onclick="showSection('games')" class="active">Игры</a>
+    <a onclick="showSection('chat')">Чат</a>
+    <a onclick="showSection('stats')">Статистика</a>
+</header>
+
+<section id="games" class="active">
+    <h2>Игры</h2>
+    <button onclick="openTranslateGame()">Перевод за минуту</button>
+    <button onclick="showDevModal('Поиск соперника')">Найти соперника</button>
+    <button onclick="showDevModal('Тестирование')">Начать тест</button>
+</section>
+
+<section id="chat">
+    <h2>Чат</h2>
+    <div class="chat-box" id="chatBox"></div>
+    <input id="chatInput" placeholder="Введите сообщение">
+    <button onclick="sendMessage()">Отправить</button>
+</section>
+
+<section id="stats">
+    <h2>Статистика</h2>
+    <div class="stats" id="statsBox">
+        Игр сыграно: 0<br>
+        Всего ответов: 0<br>
+        Правильных: 0
+    </div>
+</section>
+
+<!-- Модальное окно игры -->
+<div class="modal" id="translateModal">
+    <div class="modal-content">
+        <h3>Перевод за минуту</h3>
+        <div class="loader" id="loader">Загрузка...</div>
+        <p id="word"></p>
+        <input id="answer" placeholder="Перевод">
+        <p>Время: <span id="time">60</span> сек</p>
+        <button onclick="submitAnswer()">Ответить</button>
+        <button onclick="closeTranslateGame()">Закрыть</button>
+        <div id="result"></div>
+    </div>
+</div>
+
+<!-- Модальное окно заглушек -->
+<div class="modal" id="devModal">
+    <div class="modal-content">
+        <p id="devText"></p>
+        <button onclick="closeDevModal()">ОК</button>
+    </div>
+</div>
+
+<script>
+    /* Навигация */
+    function showSection(id) {
+        document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('header a').forEach(a => a.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        event.target.classList.add('active');
+    }
+
+    /* Статистика */
+    let gamesPlayed = 0;
+    let totalAnswers = 0;
+    let correctAnswers = 0;
+
+    function updateStats() {
+        document.getElementById('statsBox').innerHTML =
+            `Игр сыграно: ${gamesPlayed}<br>
+             Всего ответов: ${totalAnswers}<br>
+             Правильных: ${correctAnswers}`;
+    }
+
+    /* Игра */
+    const words = [
+        {de: 'Haus', ru: 'дом'},
+        {de: 'Buch', ru: 'книга'},
+        {de: 'Wasser', ru: 'вода'}
+    ];
+
+    let timer, timeLeft, currentWord;
+
+    function openTranslateGame() {
+        document.getElementById('translateModal').classList.add('active');
+        document.getElementById('loader').style.display = 'block';
+
+        setTimeout(startGame, 1000);
+    }
+
+    function startGame() {
+        document.getElementById('loader').style.display = 'none';
+        gamesPlayed++;
+        timeLeft = 60;
+        nextWord();
+        timer = setInterval(() => {
+            timeLeft--;
+            document.getElementById('time').textContent = timeLeft;
+            if (timeLeft <= 0) endGame();
+        }, 1000);
+    }
+
+    function nextWord() {
+        currentWord = words[Math.floor(Math.random() * words.length)];
+        document.getElementById('word').textContent = currentWord.de;
+        document.getElementById('answer').value = '';
+    }
+
+    function submitAnswer() {
+        const val = document.getElementById('answer').value.trim().toLowerCase();
+        if (!val) return;
+
+        totalAnswers++;
+        if (val === currentWord.ru) correctAnswers++;
+        nextWord();
+    }
+
+    function endGame() {
+        clearInterval(timer);
+        document.getElementById('result').innerHTML =
+            `Игра окончена<br>
+             Ответов: ${totalAnswers}<br>
+             Правильных: ${correctAnswers}<br>
+             <button onclick="restartGame()">Начать заново</button>`;
+        updateStats();
+    }
+
+    function restartGame() {
+        document.getElementById('result').innerHTML = '';
+        startGame();
+    }
+
+    function closeTranslateGame() {
+        clearInterval(timer);
+        document.getElementById('translateModal').classList.remove('active');
+    }
+
+    /* Заглушки */
+    function showDevModal(name) {
+        document.getElementById('devText').textContent = name + ' — в разработке 🚧';
+        document.getElementById('devModal').classList.add('active');
+    }
+
+    function closeDevModal() {
+        document.getElementById('devModal').classList.remove('active');
+    }
+
+    /* Чат */
+    const replies = [
+        'Отлично! 👍',
+        'Продолжай учиться 💪',
+        'Хороший вопрос!',
+        'Попробуй ещё раз 😊'
+    ];
+
+    function sendMessage() {
+        const input = document.getElementById('chatInput');
+        const text = input.value.trim();
+        if (!text) return;
+
+        const box = document.getElementById('chatBox');
+        box.innerHTML += `<div class="msg user">${text}</div>`;
+        input.value = '';
+
+        setTimeout(() => {
+            const reply = replies[Math.floor(Math.random() * replies.length)];
+            box.innerHTML += `<div class="msg bot">${reply}</div>`;
+            box.scrollTop = box.scrollHeight;
+        }, 500);
+    }
+</script>
+
+</body>
+</html>
